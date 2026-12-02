@@ -1,0 +1,58 @@
+
+name: Build Scrap Yard Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android_package.zip'
+      - '.github/workflows/build-android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Extract Android package
+        run: |
+          unzip -q android_package.zip -d /tmp/scrap-package
+          cp -R /tmp/scrap-package/android_package/www ./www
+          cp /tmp/scrap-package/android_package/package.json ./package.json
+          cp /tmp/scrap-package/android_package/capacitor.config.json ./capacitor.config.json
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Generate Android project
+        run: npx cap add android
+
+      - name: Sync web app
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: scrap-yard-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
